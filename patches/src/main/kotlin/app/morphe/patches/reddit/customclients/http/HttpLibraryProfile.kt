@@ -18,6 +18,12 @@ internal fun httpLibraryResourceNamespace(
     nativeDefinitions: List<ClassDef> = emptyList(),
 ): String = when (client) {
     "redditisfun" -> rifHttpLibraryResourceNamespace(nativeDefinitions)
+    // Joey 2.1.6.5 was released as builds 498 and 500. Build 500 renames part of Okio.
+    "joey" -> if (nativeDefinitions.any { owner ->
+        owner.type == "Lokio/f;" && owner.methods.any {
+            it.name == "B" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/io/OutputStream;"
+        }
+    }) "joey/500" else "joey"
     "relay" -> when (packageName) {
         "free.reddit.news" -> "relay/free"
         "reddit.news" -> "relay/pro"

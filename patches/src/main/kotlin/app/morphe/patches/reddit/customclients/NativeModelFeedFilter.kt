@@ -10,6 +10,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
@@ -22,6 +23,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -212,29 +214,42 @@ internal val joeyModelFeedFilterPatch = patch(default = false) {
         val postCast = feed.modelCast("Lnet/dean/jraw/models/Submission;")
         feed.skipFiltered(postCast + 1, feed.register(postCast), 10, HIDE_POST)
 
+        // Joey 2.1.6.5 was released as builds 498 and 500, whose obfuscated packages differ.
+        val classes = buildMap<String, ClassDef> { classDefForEach { put(it.type, it) } }
+        fun hasMethod(type: String, name: String, parameters: List<String>, returnType: String? = null) =
+            classes[type]?.methods?.any {
+                it.name == name && it.parameterTypes.map(CharSequence::toString) == parameters &&
+                    (returnType == null || it.returnType == returnType)
+            } == true
+        val comments = listOf("Lm9", "Ln9").singleOrNull { hasMethod("$it/b;", "G", listOf(JOEY_COMMENT_NODE)) }
+            ?: error("Unsupported Joey build: the comment tree was not found")
+        val state = checkNotNull(classes["$comments/p;"]).fields.single { it.name == "a" }.type
+        val states = state.substringBeforeLast('/')
+        check(hasMethod("$states/g;", "e", emptyList(), state) && hasMethod("$states/c;", "e", emptyList(), "$states/c;")) {
+            "Unsupported Joey build: the comment states were not found"
+        }
+
         // Skip a hidden child before the native recursive tree builder visits its replies.
         val tree = Fingerprint(
-            definingClass = "Lm9/b;", name = "G",
-            parameters = listOf(JOEY_COMMENT_NODE), returnType = "Li8/b;",
+            definingClass = "$comments/b;", name = "G", parameters = listOf(JOEY_COMMENT_NODE),
         ).method
         val child = tree.modelCast(JOEY_COMMENT_NODE)
         tree.skipFiltered(child + 1, tree.register(child), 3, HIDE_COMMENT, unwrapJoey = true)
 
         val expand = Fingerprint(
-            definingClass = "Lm9/b\$d;", name = "j", returnType = "V", parameters = listOf("Ljava/util/List;"),
+            definingClass = "$comments/b\$d;", name = "j", returnType = "V", parameters = listOf("Ljava/util/List;"),
         ).method
         val expandedChild = expand.modelCast(JOEY_COMMENT_NODE)
         expand.skipFiltered(expandedChild + 1, expand.register(expandedChild), 2, HIDE_COMMENT, unwrapJoey = true)
 
-        val row = mutableClassDefBy("Lm9/g;")
+        val row = mutableClassDefBy("$comments/g;")
         val transition = row.methods.single {
-            it.name == "v" && it.parameterTypes == listOf("Ln9/b;") && it.returnType == "V"
+            it.name == "v" && it.parameterTypes.map(CharSequence::toString) == listOf(state) && it.returnType == "V"
         }
-        val state = "Lm9/p;->a:Ln9/b;"
         wrapMorpheHook(row, transition, before = """
-            iget-object v0, p0, $state
+            iget-object v0, p0, $comments/p;->a:$state
             if-nez v0, :done
-            invoke-static {}, Ln9/g;->e()Ln9/b;
+            invoke-static {}, $states/g;->e()$state
             move-result-object v0
             if-ne p1, v0, :done
             invoke-virtual {p0}, ${row.type}->e()$JOEY_COMMENT_NODE
@@ -245,7 +260,7 @@ internal val joeyModelFeedFilterPatch = patch(default = false) {
             invoke-static {v0}, $COLLAPSE_COMMENT
             move-result v0
             if-eqz v0, :done
-            invoke-static {}, Ln9/c;->e()Ln9/c;
+            invoke-static {}, $states/c;->e()$states/c;
             move-result-object p1
             :done
         """.trimIndent())

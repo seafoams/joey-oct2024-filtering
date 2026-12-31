@@ -9,12 +9,12 @@ val youtubePlayerResources by configurations.creating
 
 patches {
     about {
-        name = "Patcheddit"
-        description = "Morphe Patches for Reddit"
-        source = "git@github.com:wchill/patcheddit.git"
-        author = "wchill"
-        contact = "w@chill.dev"
-        website = "https://github.com/wchill/patcheddit"
+        name = "Joey Oct 2024 Filtering"
+        description = "Unofficial modified Patcheddit build for the October 2024 build of Joey"
+        source = "git@github.com:seafoams/patcheddit-joey-oct2024-filtering.git"
+        author = "wchill, modified by seafoams"
+        contact = "https://github.com/seafoams/patcheddit-joey-oct2024-filtering"
+        website = "https://github.com/seafoams/patcheddit-joey-oct2024-filtering"
         license = "Additional conditions under GPL section 7 apply: attribution and project name restrictions. See LICENSE file."
     }
 }
