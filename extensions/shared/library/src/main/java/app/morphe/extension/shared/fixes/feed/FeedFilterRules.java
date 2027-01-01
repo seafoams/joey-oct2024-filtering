@@ -34,6 +34,9 @@ public final class FeedFilterRules {
     private static final java.util.regex.Pattern USERNAME =
             java.util.regex.Pattern.compile("[a-zA-Z0-9_-]{1,20}");
     private static final String TEXT_EXCEPT = "text-except:";
+    private static final String ALLOW = "allow:";
+    // Exempts a subreddit's comments from the global body rules; never matches a comment itself.
+    private static final TextMatch ALLOW_COMMENTS = value -> false;
     private static final int MAX_RULES_PER_FIELD = 100;
     private static final int MAX_RULE_LENGTH = 512;
 
@@ -211,6 +214,10 @@ public final class FeedFilterRules {
                     if (line.startsWith(TEXT_EXCEPT)) return new TextPostExcept(line, lineNumber);
                     // Fall through.
                 default:
+                    if (this == SUBREDDIT_COMMENT_BODY && line.startsWith(ALLOW)) {
+                        if (line.length() > ALLOW.length()) throw invalid(lineNumber, "enter allow: by itself.");
+                        return ALLOW_COMMENTS;
+                    }
                     if (line.startsWith("regex:")) return regex(line, lineNumber);
                     String keyword = line.startsWith("keyword:") ? line.substring("keyword:".length()) : line;
                     if (keyword.trim().isEmpty()) throw invalid(lineNumber, "enter a nonempty rule.");
@@ -384,7 +391,9 @@ public final class FeedFilterRules {
             return matches(global, domain) || matches(scoped, domain);
         }
         String body = text(data, "body");
-        return matches(Field.COMMENT_BODY, "", body) || matches(Field.SUBREDDIT_COMMENT_BODY, name, body)
+        List<TextMatch> scopedBody = candidates(Field.SUBREDDIT_COMMENT_BODY, name);
+        boolean allowed = scopedBody != null && scopedBody.contains(ALLOW_COMMENTS);
+        return (!allowed && matches(Field.COMMENT_BODY, "", body)) || matches(scopedBody, body)
                 || matches(Field.COMMENT_USER_FLAIR, name, text(data, "author_flair_text"));
     }
 

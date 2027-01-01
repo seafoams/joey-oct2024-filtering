@@ -153,7 +153,7 @@
             android:summary="Filter comments with matching text only in the specified subreddits."
             android:persistent="false">
             <Preference android:selectable="false"
-                android:summary="Add a keyword, or start a regular expression with regex:." />
+                android:summary="Add a keyword, or start a regular expression with regex:. Use allow: to show comments here despite the global comment body rules." />
             <PreferenceCategory android:title="Subreddit comment body rules" />
         </PreferenceScreen>
         <PreferenceScreen

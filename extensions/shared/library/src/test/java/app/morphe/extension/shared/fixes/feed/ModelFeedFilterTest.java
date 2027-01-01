@@ -206,6 +206,22 @@ public class ModelFeedFilterTest {
     }
 
     @Test
+    public void allowsCommentsInListedSubredditsDespiteGlobalBodyRules() throws JSONException {
+        FeedFilterRules rules = new FeedFilterRules.Builder()
+                .rules(COMMENT_BODY, "regex:.")
+                .rules(SUBREDDIT_COMMENT_BODY, "r/Java: allow:\njava: spoiler\nandroid: spoiler")
+                .build();
+        String body = listing(
+                with(comment("allowed"), "body", "Useful answer"),
+                with(comment("scopedRule"), "body", "A spoiler"),
+                with(with(comment("otherRule"), "subreddit", "android"), "body", "Chatter"),
+                with(with(comment("unlisted"), "subreddit", "movies"), "body", "Chatter")).toString();
+
+        assertEquals(List.of("allowed"), ids(render(children(new JSONObject(annotate(body))), rules)));
+        assertThrows(IllegalArgumentException.class, () -> SUBREDDIT_COMMENT_BODY.validate("java: allow: word"));
+    }
+
+    @Test
     public void matchesDomainsExactlyUnlessAHostWildcardIsSpecified() throws JSONException {
         FeedFilterRules rules = new FeedFilterRules.Builder()
                 .rules(POST_DOMAIN, "Example.COM.\n*.example.net\nmedia*.example.org\n*.bücher.test")
