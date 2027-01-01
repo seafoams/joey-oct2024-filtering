@@ -47,7 +47,7 @@
             android:summary="Hide posts with matching titles only in the specified subreddits."
             android:persistent="false">
             <Preference android:selectable="false"
-                android:summary="Add a keyword, or start a regular expression with regex:." />
+                android:summary="Add a keyword, or start a regular expression with regex:. Use text-except: to hide all text posts, or text-except:one|two to keep those with matching titles." />
             <PreferenceCategory android:title="Subreddit post title rules" />
         </PreferenceScreen>
         <PreferenceScreen

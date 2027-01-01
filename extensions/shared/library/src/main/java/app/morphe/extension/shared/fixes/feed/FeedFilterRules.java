@@ -33,6 +33,7 @@ public final class FeedFilterRules {
             java.util.regex.Pattern.compile("[a-zA-Z0-9_]{1,21}");
     private static final java.util.regex.Pattern USERNAME =
             java.util.regex.Pattern.compile("[a-zA-Z0-9_-]{1,20}");
+    private static final String TEXT_EXCEPT = "text-except:";
     private static final int MAX_RULES_PER_FIELD = 100;
     private static final int MAX_RULE_LENGTH = 512;
 
@@ -206,6 +207,9 @@ public final class FeedFilterRules {
                         throw invalid(lineNumber, "enter a community name using only letters, numbers, underscores, or * wildcards.");
                     }
                     return wildcard(community);
+                case SUBREDDIT_POST_TITLE:
+                    if (line.startsWith(TEXT_EXCEPT)) return new TextPostExcept(line, lineNumber);
+                    // Fall through.
                 default:
                     if (line.startsWith("regex:")) return regex(line, lineNumber);
                     String keyword = line.startsWith("keyword:") ? line.substring("keyword:".length()) : line;
@@ -234,6 +238,25 @@ public final class FeedFilterRules {
     @FunctionalInterface
     private interface TextMatch {
         boolean matches(String value);
+    }
+
+    // Hides text posts whose title does not match the case-insensitive expression, or all of them if it is empty.
+    private static final class TextPostExcept implements TextMatch {
+        private final TextMatch keep;
+
+        TextPostExcept(String line, int lineNumber) {
+            String expression = line.substring(TEXT_EXCEPT.length()).trim();
+            keep = expression.isEmpty() ? null : Field.regex("regex:(?i)" + expression, lineNumber);
+        }
+
+        @Override
+        public boolean matches(String title) {
+            return false; // Needs the post type as well; see hidesTextPost.
+        }
+
+        boolean hidesTextPost(String title) {
+            return keep == null || (title != null && !keep.matches(title));
+        }
     }
 
     private static TextMatch wildcard(String pattern) {
@@ -353,6 +376,7 @@ public final class FeedFilterRules {
                     || matches(Field.POST_COMMUNITY, "", name)) {
                 return true;
             }
+            if (PostType.TEXT.value().equals(text(data, "post_type")) && hidesTextPost(name, title)) return true;
             List<TextMatch> global = candidates(Field.POST_DOMAIN, "");
             List<TextMatch> scoped = candidates(Field.SUBREDDIT_POST_DOMAIN, name);
             if (global == null && scoped == null) return false;
@@ -362,6 +386,15 @@ public final class FeedFilterRules {
         String body = text(data, "body");
         return matches(Field.COMMENT_BODY, "", body) || matches(Field.SUBREDDIT_COMMENT_BODY, name, body)
                 || matches(Field.COMMENT_USER_FLAIR, name, text(data, "author_flair_text"));
+    }
+
+    private boolean hidesTextPost(String subreddit, String title) {
+        List<TextMatch> candidates = candidates(Field.SUBREDDIT_POST_TITLE, subreddit);
+        if (candidates == null) return false;
+        for (TextMatch candidate : candidates) {
+            if (candidate instanceof TextPostExcept && ((TextPostExcept) candidate).hidesTextPost(title)) return true;
+        }
+        return false;
     }
 
     private List<TextMatch> candidates(Field field, String subreddit) {

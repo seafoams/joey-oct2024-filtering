@@ -185,6 +185,27 @@ public class ModelFeedFilterTest {
     }
 
     @Test
+    public void hidesTextPostsInOneSubredditExceptMatchingTitles() throws JSONException {
+        FeedFilterRules rules = new FeedFilterRules.Builder()
+                .rules(SUBREDDIT_POST_TITLE, "movies: text-except:official discussion|review thread\nr/television: text-except:discussion|review thread\nbooks: text-except:")
+                .build();
+        String body = listing(
+                with(post("chatter", "movies", "What movie made you cry?", null, null), "is_self", true),
+                with(post("official", "movies", "Official Discussion - Some Film [SPOILERS]", null, null), "is_self", true),
+                with(post("reviews", "movies", "'Some Film' - Review Thread", null, null), "is_self", true),
+                with(post("link", "movies", "Studio announces film", null, null), "url", "https://example.com/news"),
+                with(post("tvChatter", "television", "Best sitcom?", null, null), "is_self", true),
+                with(post("tvEpisode", "television", "Show - Season 2 - Discussion", null, null), "is_self", true),
+                with(post("allText", "books", "Weekly Discussion", null, null), "is_self", true),
+                with(post("otherSub", "guitar", "Which strings?", null, null), "is_self", true),
+                comment("comment")).toString();
+
+        assertEquals(List.of("official", "reviews", "link", "tvEpisode", "otherSub", "comment"),
+                ids(render(children(new JSONObject(annotate(body))), rules)));
+        assertThrows(IllegalArgumentException.class, () -> SUBREDDIT_POST_TITLE.validate("movies: text-except:["));
+    }
+
+    @Test
     public void matchesDomainsExactlyUnlessAHostWildcardIsSpecified() throws JSONException {
         FeedFilterRules rules = new FeedFilterRules.Builder()
                 .rules(POST_DOMAIN, "Example.COM.\n*.example.net\nmedia*.example.org\n*.bücher.test")
